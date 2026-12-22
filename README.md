@@ -6,7 +6,7 @@
 
 ## 這是什麼
 
-repo 名稱取自課程名稱，內容依章節分成 `section_01` 到 `section_07`。
+內容依章節分成 `section_01` 到 `section_07`。
 
 | 資料夾 | 內容 |
 | --- | --- |
@@ -15,7 +15,7 @@ repo 名稱取自課程名稱，內容依章節分成 `section_01` 到 `section_
 | `section_03` | BeautifulSoup 抓多部電影，以及跟著分頁列抓多頁 |
 | `section_04` | XPath 筆記（兩個練習用的連結） |
 | `section_05` | Selenium 4 抓足球比賽資料表，操作按鈕與下拉選單，用 pandas 匯出 |
-| `section_06` | Selenium 抓 Audible 暢銷榜：基本爬取、headless 模式、分頁、顯式等待 |
+| `section_06` | Selenium 抓 Audible 的有聲書清單（前兩支抓搜尋頁，後兩支抓暢銷榜）：基本爬取、headless 模式、分頁、顯式等待 |
 | `section_07` | Scrapy 專案，`worldometers` 爬蟲抓各國歷年人口 |
 
 `chromedriver/` 放了 Selenium 用的 `chromedriver.exe` 與它的授權檔。
