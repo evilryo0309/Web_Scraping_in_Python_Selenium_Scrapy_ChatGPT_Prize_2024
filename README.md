@@ -2,6 +2,8 @@
 
 用 Python 學網頁爬蟲的課程練習：BeautifulSoup、Selenium、Scrapy。
 
+這是跟著與本 repo 同名的線上課程邊學邊做，用來練習與驗證所學的 repo。
+
 *English: My exercises from a Python web scraping course, organised by section: BeautifulSoup, XPath, Selenium 4, and Scrapy.*
 
 ## 這是什麼
