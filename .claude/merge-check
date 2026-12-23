@@ -1,0 +1,4 @@
+uv run --no-project --with-requirements linux_kernel_support/requirements.txt python -m unittest discover -s linux_kernel_support -t .
+uvx ruff@0.16.10 check linux_kernel_support
+uvx ruff@0.16.10 format --check linux_kernel_support
+uv run --no-project --with-requirements linux_kernel_support/requirements.txt --with pyright==1.1.414 pyright linux_kernel_support
