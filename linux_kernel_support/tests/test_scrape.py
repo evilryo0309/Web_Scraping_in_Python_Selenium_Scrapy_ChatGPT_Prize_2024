@@ -90,6 +90,20 @@ class RunTest(unittest.TestCase):
         self.assertEqual((code, site.log), (1, [ROBOTS_URL]))
         self.assertIn('robots.txt', printed)
 
+    def test_ignores_rules_for_another_bot_whose_name_is_in_the_repo_url(self):
+        site = Site(robots=Reply(200, 'User-agent: Scrapy\nCrawl-delay: 20\nDisallow: /\n\nUser-agent: *\nAllow: /\n'))
+
+        code, _ = self.scrape(site)
+
+        self.assertEqual((code, site.log), (0, [ROBOTS_URL, 5, PAGE_URL]))
+
+    def test_obeys_rules_that_name_this_scraper(self):
+        site = Site(robots=Reply(200, 'User-agent: linux-kernel-support-scraper\nDisallow: /\n'))
+
+        code, _ = self.scrape(site)
+
+        self.assertEqual((code, site.log), (1, [ROBOTS_URL]))
+
     def test_stops_when_the_rules_cannot_be_read(self):
         site = Site(robots=Reply(503, ''))
 
@@ -126,7 +140,7 @@ class RunTest(unittest.TestCase):
 
 
 class GetTest(unittest.TestCase):
-    def test_names_itself_and_does_not_follow_a_redirect(self):
+    def test_names_itself_and_its_repo_and_does_not_follow_a_redirect(self):
         agents = []
 
         class Handler(BaseHTTPRequestHandler):
@@ -147,7 +161,8 @@ class GetTest(unittest.TestCase):
         reply = get(f'http://127.0.0.1:{server.server_port}/')
 
         self.assertEqual(reply.status, 302)
-        self.assertEqual(agents, ['linux-kernel-support-scraper/1.0 (two requests per run)'])
+        repo = 'https://github.com/evilryo0309/Web_Scraping_in_Python_Selenium_Scrapy_ChatGPT_Prize_2024'
+        self.assertEqual(agents, [f'linux-kernel-support-scraper/1.0 ({repo}; two requests per run)'])
 
 
 if __name__ == '__main__':

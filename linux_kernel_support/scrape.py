@@ -23,7 +23,11 @@ SITE = 'https://en.wikipedia.org'
 TITLE = 'Linux_kernel_version_history'
 ROBOTS_URL = f'{SITE}/robots.txt'
 PAGE_URL = f'{SITE}/wiki/{TITLE}'
-USER_AGENT = 'linux-kernel-support-scraper/1.0 (two requests per run)'
+REPO_URL = 'https://github.com/evilryo0309/Web_Scraping_in_Python_Selenium_Scrapy_ChatGPT_Prize_2024'
+# Protego looks for a rule's name anywhere in the string it gets, and REPO_URL holds names of other bots,
+# such as scrapy. So robots.txt is checked with ROBOTS_NAME alone.
+ROBOTS_NAME = 'linux-kernel-support-scraper'
+USER_AGENT = f'{ROBOTS_NAME}/1.0 ({REPO_URL}; two requests per run)'
 PAUSE_SECONDS = 5
 DATA = Path(__file__).parent / 'data'
 
@@ -55,9 +59,9 @@ def run(get: Callable[[str], Reply], wait: Callable[[float], None], folder: Path
 
 def fetch_page(get: Callable[[str], Reply], wait: Callable[[float], None]) -> str:
     rules = Protego.parse(body(get, ROBOTS_URL))
-    if not rules.can_fetch(PAGE_URL, USER_AGENT):
+    if not rules.can_fetch(PAGE_URL, ROBOTS_NAME):
         raise Refused(f'{ROBOTS_URL} does not allow {PAGE_URL}.')
-    wait(max(PAUSE_SECONDS, rules.crawl_delay(USER_AGENT) or 0))
+    wait(max(PAUSE_SECONDS, rules.crawl_delay(ROBOTS_NAME) or 0))
     return body(get, PAGE_URL)
 
 
