@@ -4,6 +4,8 @@
 
 *English: A scraper of my own that charts how long each Linux kernel version was supported, plus my 2024 exercises from a web scraping course. The exercises follow the course, and [most of them no longer work](#2024-年的練習現在還能跑嗎).*
 
+**[作品頁 Work page](https://evilryo0309.github.io/work/linux-kernel-support/)**
+
 ## 一個 Linux 核心能活多久？
 
 [`linux_kernel_support`](linux_kernel_support) 讀維基百科的一頁，存下 Linux 3.0 以來每個版本的發布與停止支援日期，再畫成一張圖。一般版本的支援期，中位數是 3 個月，長期支援版最久的撐了 76 個月。
