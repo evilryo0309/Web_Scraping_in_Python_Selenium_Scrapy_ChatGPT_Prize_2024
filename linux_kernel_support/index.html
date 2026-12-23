@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一個 Linux 核心能活多久？ | Ian Ho</title>
+<meta name="description" content="從維基百科的一頁抓下 Linux 3.0 以來每個版本的發布與停止支援日期，畫成一張圖。">
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: Anybody; src: url(fonts/anybody.woff2) format('woff2'); font-weight: 100 900; font-stretch: 50% 150%; font-display: swap; }
+@font-face { font-family: 'Ming TC'; src: url(fonts/serif-tc.woff2) format('woff2'); font-weight: 900; font-display: swap; }
+@font-face { font-family: 'Sans TC'; src: url(fonts/sans-tc.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+:root {
+  --h: 72;
+  --night: oklch(0.155 0.026 var(--h));
+  --tint: oklch(0.8 0.125 var(--h));
+  --soft: oklch(0.76 0.03 var(--h));
+  --line: oklch(0.36 0.05 var(--h));
+  --quiet: oklch(0.6 0.05 var(--h));
+  --on-tint: oklch(0.18 0.04 var(--h));
+  --ink: oklch(0.965 0.012 85);
+  --gutter: clamp(20px, 4.4vw, 84px);
+  --latin: Anybody, 'Arial Narrow', sans-serif;
+  --display: 'Ming TC', 'Songti TC', PMingLiU, serif;
+  color-scheme: dark;
+  background: var(--night);
+  color: var(--ink);
+  font: 400 16px/1.75 'Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, p, ul, figure { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; text-decoration-color: var(--tint); text-decoration-thickness: 1.5px; text-underline-offset: 0.28em; }
+a:hover { color: var(--tint); }
+button { font: inherit; color: var(--soft); background: none; border: 0; padding: 8px; cursor: pointer; }
+button:hover { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+[lang='en'] { line-height: 1.55; }
+html[data-lang='zh'] .t[lang='en'], html[data-lang='en'] .t[lang='zh-Hant'] { display: none; }
+html[data-lang='en'] { --display: Anybody, 'Ming TC', serif; }
+
+header { display: flex; align-items: center; justify-content: space-between; height: 68px; padding: 0 var(--gutter); font-size: 15px; }
+header a { font: 700 21px/1 var(--latin); font-stretch: 118%; text-decoration: none; }
+main { padding: 26px var(--gutter) 0; }
+h1 { font: 900 clamp(34px, 5.4vw, 84px)/1.15 var(--display); letter-spacing: -0.015em; text-wrap: balance; word-break: keep-all; }
+html[data-lang='en'] h1 { font-weight: 700; font-stretch: 84%; line-height: 1; }
+h1 .t { line-height: inherit; }
+.lead { margin-top: 20px; max-width: 42em; font-size: 19px; text-wrap: pretty; }
+.lead b { font: 700 1.1em/1 var(--latin); color: var(--tint); }
+
+figure { position: relative; margin-top: 40px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 15px; color: var(--soft); }
+.legend li { display: flex; align-items: center; gap: 9px; }
+.legend i { width: 12px; height: 12px; border-radius: 50%; background: var(--tint); }
+.legend .hollow { background: none; border: 2.5px solid var(--tint); }
+.legend .small { width: 8px; height: 8px; background: var(--quiet); }
+.unit { margin-top: 20px; font-size: 14px; color: var(--soft); }
+.chart { display: block; width: 100%; height: auto; margin-top: 4px; touch-action: pan-y; }
+.narrow { display: none; }
+.grid line { stroke: var(--line); stroke-width: 1; opacity: 0.6; }
+.axis text, .names text { font: 500 14px/1 var(--latin); fill: var(--soft); }
+.names text { font-weight: 650; fill: var(--ink); text-anchor: middle; }
+.kernel line { stroke: var(--quiet); stroke-width: 2; }
+.kernel circle { fill: var(--quiet); }
+.long-term line { stroke: var(--tint); stroke-width: 3; }
+.long-term circle { fill: var(--tint); }
+.planned line { opacity: 0.5; }
+.planned circle { fill: var(--night); stroke: var(--tint); stroke-width: 2.5; }
+.chart.is-reading .kernel:not(.is-on) { opacity: 0.35; }
+.kernel.is-on line { stroke: var(--ink); opacity: 1; }
+.kernel.is-on circle { fill: var(--ink); stroke: var(--ink); }
+.tip { position: absolute; z-index: 1; padding: 10px 14px; border-radius: 5px; background: var(--tint); color: var(--on-tint); font-size: 14px; line-height: 1.5; white-space: nowrap; pointer-events: none; }
+.tip[hidden] { display: none; }
+.tip b { display: block; font: 700 21px/1.3 var(--latin); }
+
+details { margin-top: 36px; }
+summary { width: fit-content; cursor: pointer; }
+.table { overflow-x: auto; }
+table { margin-top: 16px; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 26px 7px 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; white-space: nowrap; }
+thead th { border: 0; color: var(--soft); }
+tbody th { font: 650 16px/1.5 var(--latin); }
+footer { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 72px; margin: 72px var(--gutter) 0; padding: 28px 0 72px; border-top: 1px solid var(--line); }
+h2 { margin-bottom: 12px; font: 900 26px/1.3 var(--display); }
+html[data-lang='en'] h2 { font-weight: 700; }
+footer p { max-width: 34em; text-wrap: pretty; }
+footer p + p { margin-top: 12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .kernel line { transform-box: fill-box; transform-origin: bottom; animation: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--order) * 14ms) both; }
+  .kernel circle { animation: appear 0.3s ease-out calc(var(--order) * 14ms + 0.3s) both; }
+  .names text { animation: appear 0.5s ease-out 1.6s both; }
+}
+@keyframes rise { from { transform: scaleY(0); } }
+@keyframes appear { from { opacity: 0; } }
+
+@media (max-width: 1000px) {
+  .wide text { font-size: 20px; }
+}
+@media (max-width: 700px) {
+  header { height: 56px; }
+  .lead { font-size: 17px; }
+  .wide { display: none; }
+  .narrow { display: block; }
+  figure { margin-top: 28px; }
+  th, td { padding-right: 18px; }
+  footer { grid-template-columns: 1fr; margin-top: 56px; }
+}
+</style>
+</head>
+<body>
+<header>
+<a href="https://github.com/evilryo0309">Ian Ho</a>
+<button type="button" id="language"><span class="t" lang="zh-Hant">English</span><span class="t" lang="en">中文</span></button>
+</header>
+<main>
+<h1 id="question"><span class="t" lang="zh-Hant">一個 Linux 核心能活多久？</span><span class="t" lang="en">How long does a Linux kernel live?</span></h1>
+<p class="lead"><span class="t" lang="zh-Hant">一般版本的支援期，中位數只有 <b>3</b> 個月。長期支援版撐得久得多，最久的 <b>3.2</b> 撐了 <b>76</b> 個月，而最新一個排定終點的 <b>6.18</b> 目前只排了 <b>37</b> 個月。</span><span class="t" lang="en">The median ordinary version was supported for <b>3</b> months. Long-term versions last far longer. The longest, <b>3.2</b>, got <b>76</b> months. The newest one with an end date, <b>6.18</b>, is planned for <b>37</b>.</span></p>
+<figure>
+<ul class="legend">
+<li><i></i><span class="t" lang="zh-Hant">長期支援版，已停止支援</span><span class="t" lang="en">Long-term, support ended</span></li>
+<li><i class="hollow"></i><span class="t" lang="zh-Hant">終點還沒到，是預定日期</span><span class="t" lang="en">End still ahead, a planned date</span></li>
+<li><i class="small"></i><span class="t" lang="zh-Hant">一般版本</span><span class="t" lang="en">Ordinary version</span></li>
+</ul>
+<p class="unit"><span class="t" lang="zh-Hant">高度是支援了幾年，橫軸是發布日期</span><span class="t" lang="en">Height is years of support, placed at the release date</span></p>
+<svg class="chart wide" viewBox="0 0 1200 430" tabindex="0" role="img" aria-labelledby="question">
+<g class="grid">
+<line x1="46" x2="1186" y1="396.0" y2="396.0"/>
+<line x1="46" x2="1186" y1="343.7" y2="343.7"/>
+<line x1="46" x2="1186" y1="291.4" y2="291.4"/>
+<line x1="46" x2="1186" y1="239.1" y2="239.1"/>
+<line x1="46" x2="1186" y1="186.9" y2="186.9"/>
+<line x1="46" x2="1186" y1="134.6" y2="134.6"/>
+<line x1="46" x2="1186" y1="82.3" y2="82.3"/>
+<line x1="46" x2="1186" y1="30.0" y2="30.0"/>
+</g>
+<g class="axis">
+<text x="34" y="348.7" text-anchor="end">1</text>
+<text x="34" y="296.4" text-anchor="end">2</text>
+<text x="34" y="244.1" text-anchor="end">3</text>
+<text x="34" y="191.9" text-anchor="end">4</text>
+<text x="34" y="139.6" text-anchor="end">5</text>
+<text x="34" y="87.3" text-anchor="end">6</text>
+<text x="34" y="35.0" text-anchor="end">7</text>
+<text x="46.2" y="422">2011</text>
+<text x="117.4" y="422">2012</text>
+<text x="188.7" y="422">2013</text>
+<text x="259.9" y="422">2014</text>
+<text x="331.2" y="422">2015</text>
+<text x="402.4" y="422">2016</text>
+<text x="473.7" y="422">2017</text>
+<text x="544.9" y="422">2018</text>
+<text x="616.2" y="422">2019</text>
+<text x="687.4" y="422">2020</text>
+<text x="758.7" y="422">2021</text>
+<text x="829.9" y="422">2022</text>
+<text x="901.2" y="422">2023</text>
+<text x="972.4" y="422">2024</text>
+<text x="1043.7" y="422">2025</text>
+<text x="1114.9" y="422">2026</text>
+</g>
+<g class="kernel long-term" style="--order:0" data-version="3.0" data-released="2011-07-21" data-ends="2013-10" data-months="27"><line x1="85.6" x2="85.6" y1="396" y2="278.4"/><circle cx="85.6" cy="278.4" r="6"/></g>
+<g class="kernel" style="--order:1" data-version="3.1" data-released="2011-10-24" data-ends="2012-01" data-months="3"><line x1="104.0" x2="104.0" y1="396" y2="382.9"/><circle cx="104.0" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:2" data-version="3.2" data-released="2012-01-04" data-ends="2018-05" data-months="76"><line x1="118.0" x2="118.0" y1="396" y2="64.9"/><circle cx="118.0" cy="64.9" r="6"/></g>
+<g class="kernel" style="--order:3" data-version="3.3" data-released="2012-03-18" data-ends="2012-06" data-months="3"><line x1="132.6" x2="132.6" y1="396" y2="382.9"/><circle cx="132.6" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:4" data-version="3.4" data-released="2012-05-20" data-ends="2016-10" data-months="53"><line x1="144.8" x2="144.8" y1="396" y2="165.1"/><circle cx="144.8" cy="165.1" r="6"/></g>
+<g class="kernel" style="--order:5" data-version="3.5" data-released="2012-07-21" data-ends="2012-10" data-months="3"><line x1="156.9" x2="156.9" y1="396" y2="382.9"/><circle cx="156.9" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:6" data-version="3.6" data-released="2012-09-30" data-ends="2012-12" data-months="3"><line x1="170.5" x2="170.5" y1="396" y2="382.9"/><circle cx="170.5" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:7" data-version="3.7" data-released="2012-12-10" data-ends="2013-03" data-months="3"><line x1="184.5" x2="184.5" y1="396" y2="382.9"/><circle cx="184.5" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:8" data-version="3.8" data-released="2013-02-18" data-ends="2013-05" data-months="3"><line x1="197.9" x2="197.9" y1="396" y2="382.9"/><circle cx="197.9" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:9" data-version="3.9" data-released="2013-04-28" data-ends="2013-07" data-months="3"><line x1="211.7" x2="211.7" y1="396" y2="382.9"/><circle cx="211.7" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:10" data-version="3.10" data-released="2013-06-30" data-ends="2017-11" data-months="53"><line x1="223.9" x2="223.9" y1="396" y2="165.1"/><circle cx="223.9" cy="165.1" r="6"/></g>
+<g class="kernel" style="--order:11" data-version="3.11" data-released="2013-09-02" data-ends="2013-11" data-months="2"><line x1="236.4" x2="236.4" y1="396" y2="387.3"/><circle cx="236.4" cy="387.3" r="3.6"/></g>
+<g class="kernel long-term" style="--order:12" data-version="3.12" data-released="2013-11-03" data-ends="2017-05" data-months="42"><line x1="248.4" x2="248.4" y1="396" y2="213.0"/><circle cx="248.4" cy="213.0" r="6"/></g>
+<g class="kernel" style="--order:13" data-version="3.13" data-released="2014-01-19" data-ends="2014-04" data-months="3"><line x1="263.4" x2="263.4" y1="396" y2="382.9"/><circle cx="263.4" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:14" data-version="3.14" data-released="2014-03-30" data-ends="2016-09" data-months="30"><line x1="277.4" x2="277.4" y1="396" y2="265.3"/><circle cx="277.4" cy="265.3" r="6"/></g>
+<g class="kernel" style="--order:15" data-version="3.15" data-released="2014-06-08" data-ends="2014-08" data-months="2"><line x1="291.0" x2="291.0" y1="396" y2="387.3"/><circle cx="291.0" cy="387.3" r="3.6"/></g>
+<g class="kernel long-term" style="--order:16" data-version="3.16" data-released="2014-08-03" data-ends="2020-06" data-months="70"><line x1="301.9" x2="301.9" y1="396" y2="91.0"/><circle cx="301.9" cy="91.0" r="6"/></g>
+<g class="kernel" style="--order:17" data-version="3.17" data-released="2014-10-05" data-ends="2015-01" data-months="3"><line x1="314.1" x2="314.1" y1="396" y2="382.9"/><circle cx="314.1" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:18" data-version="3.18" data-released="2014-12-07" data-ends="2019-05" data-months="53"><line x1="326.4" x2="326.4" y1="396" y2="165.1"/><circle cx="326.4" cy="165.1" r="6"/></g>
+<g class="kernel" style="--order:19" data-version="3.19" data-released="2015-02-08" data-ends="2015-05" data-months="3"><line x1="338.5" x2="338.5" y1="396" y2="382.9"/><circle cx="338.5" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:20" data-version="4.0" data-released="2015-04-12" data-ends="2015-07" data-months="3"><line x1="351.1" x2="351.1" y1="396" y2="382.9"/><circle cx="351.1" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:21" data-version="4.1" data-released="2015-06-22" data-ends="2018-05" data-months="35"><line x1="364.9" x2="364.9" y1="396" y2="243.5"/><circle cx="364.9" cy="243.5" r="6"/></g>
+<g class="kernel" style="--order:22" data-version="4.2" data-released="2015-08-30" data-ends="2015-12" data-months="4"><line x1="378.3" x2="378.3" y1="396" y2="378.6"/><circle cx="378.3" cy="378.6" r="3.6"/></g>
+<g class="kernel" style="--order:23" data-version="4.3" data-released="2015-11-01" data-ends="2016-02" data-months="3"><line x1="390.6" x2="390.6" y1="396" y2="382.9"/><circle cx="390.6" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:24" data-version="4.4" data-released="2016-01-10" data-ends="2022-02" data-months="73"><line x1="404.2" x2="404.2" y1="396" y2="77.9"/><circle cx="404.2" cy="77.9" r="6"/></g>
+<g class="kernel" style="--order:25" data-version="4.5" data-released="2016-03-13" data-ends="2016-06" data-months="3"><line x1="416.6" x2="416.6" y1="396" y2="382.9"/><circle cx="416.6" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:26" data-version="4.6" data-released="2016-05-15" data-ends="2016-08" data-months="3"><line x1="428.9" x2="428.9" y1="396" y2="382.9"/><circle cx="428.9" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:27" data-version="4.7" data-released="2016-07-24" data-ends="2016-10" data-months="3"><line x1="442.5" x2="442.5" y1="396" y2="382.9"/><circle cx="442.5" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:28" data-version="4.8" data-released="2016-10-02" data-ends="2017-01" data-months="3"><line x1="456.1" x2="456.1" y1="396" y2="382.9"/><circle cx="456.1" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:29" data-version="4.9" data-released="2016-12-11" data-ends="2023-01" data-months="73"><line x1="469.7" x2="469.7" y1="396" y2="77.9"/><circle cx="469.7" cy="77.9" r="6"/></g>
+<g class="kernel" style="--order:30" data-version="4.10" data-released="2017-02-19" data-ends="2017-05" data-months="3"><line x1="483.1" x2="483.1" y1="396" y2="382.9"/><circle cx="483.1" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:31" data-version="4.11" data-released="2017-04-30" data-ends="2017-07" data-months="3"><line x1="497.1" x2="497.1" y1="396" y2="382.9"/><circle cx="497.1" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:32" data-version="4.12" data-released="2017-07-02" data-ends="2017-09" data-months="2"><line x1="509.5" x2="509.5" y1="396" y2="387.3"/><circle cx="509.5" cy="387.3" r="3.6"/></g>
+<g class="kernel" style="--order:33" data-version="4.13" data-released="2017-09-03" data-ends="2017-11" data-months="2"><line x1="521.6" x2="521.6" y1="396" y2="387.3"/><circle cx="521.6" cy="387.3" r="3.6"/></g>
+<g class="kernel long-term" style="--order:34" data-version="4.14" data-released="2017-11-12" data-ends="2024-01" data-months="74"><line x1="535.2" x2="535.2" y1="396" y2="73.6"/><circle cx="535.2" cy="73.6" r="6"/></g>
+<g class="kernel" style="--order:35" data-version="4.15" data-released="2018-01-28" data-ends="2018-04" data-months="3"><line x1="550.1" x2="550.1" y1="396" y2="382.9"/><circle cx="550.1" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:36" data-version="4.16" data-released="2018-04-01" data-ends="2018-06" data-months="2"><line x1="562.8" x2="562.8" y1="396" y2="387.3"/><circle cx="562.8" cy="387.3" r="3.6"/></g>
+<g class="kernel" style="--order:37" data-version="4.17" data-released="2018-06-03" data-ends="2018-08" data-months="2"><line x1="575.0" x2="575.0" y1="396" y2="387.3"/><circle cx="575.0" cy="387.3" r="3.6"/></g>
+<g class="kernel" style="--order:38" data-version="4.18" data-released="2018-08-12" data-ends="2018-11" data-months="3"><line x1="588.6" x2="588.6" y1="396" y2="382.9"/><circle cx="588.6" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:39" data-version="4.19" data-released="2018-10-22" data-ends="2024-12" data-months="74"><line x1="602.4" x2="602.4" y1="396" y2="73.6"/><circle cx="602.4" cy="73.6" r="6"/></g>
+<g class="kernel" style="--order:40" data-version="4.20" data-released="2018-12-23" data-ends="2019-03" data-months="3"><line x1="614.5" x2="614.5" y1="396" y2="382.9"/><circle cx="614.5" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:41" data-version="5.0" data-released="2019-03-03" data-ends="2019-06" data-months="3"><line x1="628.4" x2="628.4" y1="396" y2="382.9"/><circle cx="628.4" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:42" data-version="5.1" data-released="2019-05-05" data-ends="2019-07" data-months="2"><line x1="640.7" x2="640.7" y1="396" y2="387.3"/><circle cx="640.7" cy="387.3" r="3.6"/></g>
+<g class="kernel" style="--order:43" data-version="5.2" data-released="2019-07-07" data-ends="2019-10" data-months="3"><line x1="653.0" x2="653.0" y1="396" y2="382.9"/><circle cx="653.0" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:44" data-version="5.3" data-released="2019-09-15" data-ends="2019-12" data-months="3"><line x1="666.4" x2="666.4" y1="396" y2="382.9"/><circle cx="666.4" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:45" data-version="5.4" data-released="2019-11-24" data-ends="2025-12" data-months="73"><line x1="680.0" x2="680.0" y1="396" y2="77.9"/><circle cx="680.0" cy="77.9" r="6"/></g>
+<g class="kernel" style="--order:46" data-version="5.5" data-released="2020-01-26" data-ends="2020-04" data-months="3"><line x1="692.2" x2="692.2" y1="396" y2="382.9"/><circle cx="692.2" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:47" data-version="5.6" data-released="2020-03-29" data-ends="2020-06" data-months="3"><line x1="704.7" x2="704.7" y1="396" y2="382.9"/><circle cx="704.7" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:48" data-version="5.7" data-released="2020-05-31" data-ends="2020-08" data-months="3"><line x1="716.9" x2="716.9" y1="396" y2="382.9"/><circle cx="716.9" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:49" data-version="5.8" data-released="2020-08-02" data-ends="2020-11" data-months="3"><line x1="729.2" x2="729.2" y1="396" y2="382.9"/><circle cx="729.2" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:50" data-version="5.9" data-released="2020-10-11" data-ends="2020-12" data-months="2"><line x1="742.8" x2="742.8" y1="396" y2="387.3"/><circle cx="742.8" cy="387.3" r="3.6"/></g>
+<g class="kernel long-term" style="--order:51" data-version="5.10" data-released="2020-12-13" data-ends="2026-12-01" data-months="72"><line x1="755.1" x2="755.1" y1="396" y2="82.3"/><circle cx="755.1" cy="82.3" r="6"/></g>
+<g class="kernel" style="--order:52" data-version="5.11" data-released="2021-02-14" data-ends="2021-05" data-months="3"><line x1="767.1" x2="767.1" y1="396" y2="382.9"/><circle cx="767.1" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:53" data-version="5.12" data-released="2021-04-25" data-ends="2021-07" data-months="3"><line x1="781.1" x2="781.1" y1="396" y2="382.9"/><circle cx="781.1" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:54" data-version="5.13" data-released="2021-06-27" data-ends="2021-09" data-months="3"><line x1="793.4" x2="793.4" y1="396" y2="382.9"/><circle cx="793.4" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:55" data-version="5.14" data-released="2021-08-29" data-ends="2021-11" data-months="3"><line x1="805.6" x2="805.6" y1="396" y2="382.9"/><circle cx="805.6" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term" style="--order:56" data-version="5.15" data-released="2021-10-31" data-ends="2026-12-01" data-months="62"><line x1="817.9" x2="817.9" y1="396" y2="125.9"/><circle cx="817.9" cy="125.9" r="6"/></g>
+<g class="kernel" style="--order:57" data-version="5.16" data-released="2022-01-09" data-ends="2022-04" data-months="3"><line x1="831.5" x2="831.5" y1="396" y2="382.9"/><circle cx="831.5" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:58" data-version="5.17" data-released="2022-03-20" data-ends="2022-06" data-months="3"><line x1="845.5" x2="845.5" y1="396" y2="382.9"/><circle cx="845.5" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:59" data-version="5.18" data-released="2022-05-22" data-ends="2022-08" data-months="3"><line x1="857.7" x2="857.7" y1="396" y2="382.9"/><circle cx="857.7" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:60" data-version="5.19" data-released="2022-07-31" data-ends="2022-10" data-months="3"><line x1="871.3" x2="871.3" y1="396" y2="382.9"/><circle cx="871.3" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:61" data-version="6.0" data-released="2022-10-02" data-ends="2023-01" data-months="3"><line x1="883.6" x2="883.6" y1="396" y2="382.9"/><circle cx="883.6" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term planned" style="--order:62" data-version="6.1" data-released="2022-12-11" data-ends="2027-12" data-months="60"><line x1="897.2" x2="897.2" y1="396" y2="134.6"/><circle cx="897.2" cy="134.6" r="6"/></g>
+<g class="kernel" style="--order:63" data-version="6.2" data-released="2023-02-19" data-ends="2023-05-17" data-months="3"><line x1="910.6" x2="910.6" y1="396" y2="382.9"/><circle cx="910.6" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:64" data-version="6.3" data-released="2023-04-23" data-ends="2023-07-11" data-months="3"><line x1="923.2" x2="923.2" y1="396" y2="382.9"/><circle cx="923.2" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:65" data-version="6.4" data-released="2023-06-25" data-ends="2023-09-13" data-months="3"><line x1="935.5" x2="935.5" y1="396" y2="382.9"/><circle cx="935.5" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:66" data-version="6.5" data-released="2023-08-27" data-ends="2023-11-28" data-months="3"><line x1="947.7" x2="947.7" y1="396" y2="382.9"/><circle cx="947.7" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term planned" style="--order:67" data-version="6.6" data-released="2023-10-29" data-ends="2027-12" data-months="50"><line x1="960.0" x2="960.0" y1="396" y2="178.1"/><circle cx="960.0" cy="178.1" r="6"/></g>
+<g class="kernel" style="--order:68" data-version="6.7" data-released="2024-01-07" data-ends="2024-04-03" data-months="3"><line x1="973.6" x2="973.6" y1="396" y2="382.9"/><circle cx="973.6" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:69" data-version="6.8" data-released="2024-03-10" data-ends="2024-05-30" data-months="2"><line x1="986.0" x2="986.0" y1="396" y2="387.3"/><circle cx="986.0" cy="387.3" r="3.6"/></g>
+<g class="kernel" style="--order:70" data-version="6.9" data-released="2024-05-12" data-ends="2024-07-27" data-months="2"><line x1="998.3" x2="998.3" y1="396" y2="387.3"/><circle cx="998.3" cy="387.3" r="3.6"/></g>
+<g class="kernel" style="--order:71" data-version="6.10" data-released="2024-07-14" data-ends="2024-10-10" data-months="3"><line x1="1010.6" x2="1010.6" y1="396" y2="382.9"/><circle cx="1010.6" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:72" data-version="6.11" data-released="2024-09-15" data-ends="2024-12-05" data-months="3"><line x1="1022.6" x2="1022.6" y1="396" y2="382.9"/><circle cx="1022.6" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term planned" style="--order:73" data-version="6.12" data-released="2024-11-17" data-ends="2028-12" data-months="49"><line x1="1034.9" x2="1034.9" y1="396" y2="182.5"/><circle cx="1034.9" cy="182.5" r="6"/></g>
+<g class="kernel" style="--order:74" data-version="6.13" data-released="2025-01-20" data-ends="2025-04-20" data-months="3"><line x1="1047.3" x2="1047.3" y1="396" y2="382.9"/><circle cx="1047.3" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:75" data-version="6.14" data-released="2025-03-24" data-ends="2025-06-10" data-months="3"><line x1="1060.0" x2="1060.0" y1="396" y2="382.9"/><circle cx="1060.0" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:76" data-version="6.15" data-released="2025-05-25" data-ends="2025-08-20" data-months="3"><line x1="1072.0" x2="1072.0" y1="396" y2="382.9"/><circle cx="1072.0" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:77" data-version="6.16" data-released="2025-07-27" data-ends="2025-10-12" data-months="3"><line x1="1084.3" x2="1084.3" y1="396" y2="382.9"/><circle cx="1084.3" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:78" data-version="6.17" data-released="2025-09-28" data-ends="2025-12-18" data-months="3"><line x1="1096.4" x2="1096.4" y1="396" y2="382.9"/><circle cx="1096.4" cy="382.9" r="3.6"/></g>
+<g class="kernel long-term planned" style="--order:79" data-version="6.18" data-released="2025-11-30" data-ends="2028-12" data-months="37"><line x1="1108.6" x2="1108.6" y1="396" y2="234.8"/><circle cx="1108.6" cy="234.8" r="6"/></g>
+<g class="kernel" style="--order:80" data-version="6.19" data-released="2026-02-08" data-ends="2026-04-22" data-months="2"><line x1="1122.2" x2="1122.2" y1="396" y2="387.3"/><circle cx="1122.2" cy="387.3" r="3.6"/></g>
+<g class="kernel" style="--order:81" data-version="7.0" data-released="2026-04-12" data-ends="2026-06-27" data-months="2"><line x1="1134.9" x2="1134.9" y1="396" y2="387.3"/><circle cx="1134.9" cy="387.3" r="3.6"/></g>
+<g class="kernel" style="--order:82" data-version="7.1" data-released="2026-06-14" data-ends="2026-09-02" data-months="3"><line x1="1147.1" x2="1147.1" y1="396" y2="382.9"/><circle cx="1147.1" cy="382.9" r="3.6"/></g>
+<g class="kernel" style="--order:83" data-version="7.2" data-released="2026-08-16" data-ends="2026-11-01" data-months="3"><line x1="1159.4" x2="1159.4" y1="396" y2="382.9"/><circle cx="1159.4" cy="382.9" r="3.6"/></g>
+<g class="names">
+<text x="118.0" y="50.9">3.2</text>
+<text x="535.2" y="59.6">4.14</text>
+<text x="602.4" y="59.6">4.19</text>
+<text x="404.2" y="63.9">4.4</text>
+<text x="469.7" y="63.9">4.9</text>
+<text x="680.0" y="63.9">5.4</text>
+<text x="755.1" y="68.3">5.10</text>
+<text x="301.9" y="77.0">3.16</text>
+<text x="817.9" y="111.9">5.15</text>
+<text x="897.2" y="120.6">6.1</text>
+<text x="144.8" y="151.1">3.4</text>
+<text x="223.9" y="151.1">3.10</text>
+<text x="326.4" y="151.1">3.18</text>
+<text x="960.0" y="164.1">6.6</text>
+<text x="1034.9" y="168.5">6.12</text>
+<text x="248.4" y="199.0">3.12</text>
+<text x="1108.6" y="220.8">6.18</text>
+<text x="364.9" y="229.5">4.1</text>
+<text x="277.4" y="251.3">3.14</text>
+<text x="85.6" y="264.4">3.0</text>
+</g>
+</svg>
+<svg class="chart narrow" viewBox="0 0 360 440" tabindex="0" role="img" aria-labelledby="question">
+<g class="grid">
+<line x1="46" x2="346" y1="406.0" y2="406.0"/>
+<line x1="46" x2="346" y1="352.3" y2="352.3"/>
+<line x1="46" x2="346" y1="298.6" y2="298.6"/>
+<line x1="46" x2="346" y1="244.9" y2="244.9"/>
+<line x1="46" x2="346" y1="191.1" y2="191.1"/>
+<line x1="46" x2="346" y1="137.4" y2="137.4"/>
+<line x1="46" x2="346" y1="83.7" y2="83.7"/>
+<line x1="46" x2="346" y1="30.0" y2="30.0"/>
+</g>
+<g class="axis">
+<text x="34" y="357.3" text-anchor="end">1</text>
+<text x="34" y="303.6" text-anchor="end">2</text>
+<text x="34" y="249.9" text-anchor="end">3</text>
+<text x="34" y="196.1" text-anchor="end">4</text>
+<text x="34" y="142.4" text-anchor="end">5</text>
+<text x="34" y="88.7" text-anchor="end">6</text>
+<text x="34" y="35.0" text-anchor="end">7</text>
+<text x="46.1" y="432">2011</text>
+<text x="121.1" y="432">2015</text>
+<text x="196.1" y="432">2019</text>
+<text x="271.1" y="432">2023</text>
+</g>
+<g class="kernel long-term" style="--order:0" data-version="3.0" data-released="2011-07-21" data-ends="2013-10" data-months="27"><line x1="56.4" x2="56.4" y1="406" y2="285.1"/><circle cx="56.4" cy="285.1" r="4"/></g>
+<g class="kernel" style="--order:1" data-version="3.1" data-released="2011-10-24" data-ends="2012-01" data-months="3"><line x1="61.3" x2="61.3" y1="406" y2="392.6"/><circle cx="61.3" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:2" data-version="3.2" data-released="2012-01-04" data-ends="2018-05" data-months="76"><line x1="65.0" x2="65.0" y1="406" y2="65.8"/><circle cx="65.0" cy="65.8" r="4"/></g>
+<g class="kernel" style="--order:3" data-version="3.3" data-released="2012-03-18" data-ends="2012-06" data-months="3"><line x1="68.8" x2="68.8" y1="406" y2="392.6"/><circle cx="68.8" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:4" data-version="3.4" data-released="2012-05-20" data-ends="2016-10" data-months="53"><line x1="72.0" x2="72.0" y1="406" y2="168.8"/><circle cx="72.0" cy="168.8" r="4"/></g>
+<g class="kernel" style="--order:5" data-version="3.5" data-released="2012-07-21" data-ends="2012-10" data-months="3"><line x1="75.2" x2="75.2" y1="406" y2="392.6"/><circle cx="75.2" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:6" data-version="3.6" data-released="2012-09-30" data-ends="2012-12" data-months="3"><line x1="78.8" x2="78.8" y1="406" y2="392.6"/><circle cx="78.8" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:7" data-version="3.7" data-released="2012-12-10" data-ends="2013-03" data-months="3"><line x1="82.4" x2="82.4" y1="406" y2="392.6"/><circle cx="82.4" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:8" data-version="3.8" data-released="2013-02-18" data-ends="2013-05" data-months="3"><line x1="86.0" x2="86.0" y1="406" y2="392.6"/><circle cx="86.0" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:9" data-version="3.9" data-released="2013-04-28" data-ends="2013-07" data-months="3"><line x1="89.6" x2="89.6" y1="406" y2="392.6"/><circle cx="89.6" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:10" data-version="3.10" data-released="2013-06-30" data-ends="2017-11" data-months="53"><line x1="92.8" x2="92.8" y1="406" y2="168.8"/><circle cx="92.8" cy="168.8" r="4"/></g>
+<g class="kernel" style="--order:11" data-version="3.11" data-released="2013-09-02" data-ends="2013-11" data-months="2"><line x1="96.1" x2="96.1" y1="406" y2="397.0"/><circle cx="96.1" cy="397.0" r="2.4"/></g>
+<g class="kernel long-term" style="--order:12" data-version="3.12" data-released="2013-11-03" data-ends="2017-05" data-months="42"><line x1="99.3" x2="99.3" y1="406" y2="218.0"/><circle cx="99.3" cy="218.0" r="4"/></g>
+<g class="kernel" style="--order:13" data-version="3.13" data-released="2014-01-19" data-ends="2014-04" data-months="3"><line x1="103.2" x2="103.2" y1="406" y2="392.6"/><circle cx="103.2" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:14" data-version="3.14" data-released="2014-03-30" data-ends="2016-09" data-months="30"><line x1="106.9" x2="106.9" y1="406" y2="271.7"/><circle cx="106.9" cy="271.7" r="4"/></g>
+<g class="kernel" style="--order:15" data-version="3.15" data-released="2014-06-08" data-ends="2014-08" data-months="2"><line x1="110.5" x2="110.5" y1="406" y2="397.0"/><circle cx="110.5" cy="397.0" r="2.4"/></g>
+<g class="kernel long-term" style="--order:16" data-version="3.16" data-released="2014-08-03" data-ends="2020-06" data-months="70"><line x1="113.3" x2="113.3" y1="406" y2="92.7"/><circle cx="113.3" cy="92.7" r="4"/></g>
+<g class="kernel" style="--order:17" data-version="3.17" data-released="2014-10-05" data-ends="2015-01" data-months="3"><line x1="116.6" x2="116.6" y1="406" y2="392.6"/><circle cx="116.6" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:18" data-version="3.18" data-released="2014-12-07" data-ends="2019-05" data-months="53"><line x1="119.8" x2="119.8" y1="406" y2="168.8"/><circle cx="119.8" cy="168.8" r="4"/></g>
+<g class="kernel" style="--order:19" data-version="3.19" data-released="2015-02-08" data-ends="2015-05" data-months="3"><line x1="123.0" x2="123.0" y1="406" y2="392.6"/><circle cx="123.0" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:20" data-version="4.0" data-released="2015-04-12" data-ends="2015-07" data-months="3"><line x1="126.3" x2="126.3" y1="406" y2="392.6"/><circle cx="126.3" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:21" data-version="4.1" data-released="2015-06-22" data-ends="2018-05" data-months="35"><line x1="129.9" x2="129.9" y1="406" y2="249.3"/><circle cx="129.9" cy="249.3" r="4"/></g>
+<g class="kernel" style="--order:22" data-version="4.2" data-released="2015-08-30" data-ends="2015-12" data-months="4"><line x1="133.4" x2="133.4" y1="406" y2="388.1"/><circle cx="133.4" cy="388.1" r="2.4"/></g>
+<g class="kernel" style="--order:23" data-version="4.3" data-released="2015-11-01" data-ends="2016-02" data-months="3"><line x1="136.7" x2="136.7" y1="406" y2="392.6"/><circle cx="136.7" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:24" data-version="4.4" data-released="2016-01-10" data-ends="2022-02" data-months="73"><line x1="140.3" x2="140.3" y1="406" y2="79.2"/><circle cx="140.3" cy="79.2" r="4"/></g>
+<g class="kernel" style="--order:25" data-version="4.5" data-released="2016-03-13" data-ends="2016-06" data-months="3"><line x1="143.5" x2="143.5" y1="406" y2="392.6"/><circle cx="143.5" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:26" data-version="4.6" data-released="2016-05-15" data-ends="2016-08" data-months="3"><line x1="146.8" x2="146.8" y1="406" y2="392.6"/><circle cx="146.8" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:27" data-version="4.7" data-released="2016-07-24" data-ends="2016-10" data-months="3"><line x1="150.3" x2="150.3" y1="406" y2="392.6"/><circle cx="150.3" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:28" data-version="4.8" data-released="2016-10-02" data-ends="2017-01" data-months="3"><line x1="153.9" x2="153.9" y1="406" y2="392.6"/><circle cx="153.9" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:29" data-version="4.9" data-released="2016-12-11" data-ends="2023-01" data-months="73"><line x1="157.5" x2="157.5" y1="406" y2="79.2"/><circle cx="157.5" cy="79.2" r="4"/></g>
+<g class="kernel" style="--order:30" data-version="4.10" data-released="2017-02-19" data-ends="2017-05" data-months="3"><line x1="161.0" x2="161.0" y1="406" y2="392.6"/><circle cx="161.0" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:31" data-version="4.11" data-released="2017-04-30" data-ends="2017-07" data-months="3"><line x1="164.7" x2="164.7" y1="406" y2="392.6"/><circle cx="164.7" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:32" data-version="4.12" data-released="2017-07-02" data-ends="2017-09" data-months="2"><line x1="168.0" x2="168.0" y1="406" y2="397.0"/><circle cx="168.0" cy="397.0" r="2.4"/></g>
+<g class="kernel" style="--order:33" data-version="4.13" data-released="2017-09-03" data-ends="2017-11" data-months="2"><line x1="171.2" x2="171.2" y1="406" y2="397.0"/><circle cx="171.2" cy="397.0" r="2.4"/></g>
+<g class="kernel long-term" style="--order:34" data-version="4.14" data-released="2017-11-12" data-ends="2024-01" data-months="74"><line x1="174.7" x2="174.7" y1="406" y2="74.8"/><circle cx="174.7" cy="74.8" r="4"/></g>
+<g class="kernel" style="--order:35" data-version="4.15" data-released="2018-01-28" data-ends="2018-04" data-months="3"><line x1="178.7" x2="178.7" y1="406" y2="392.6"/><circle cx="178.7" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:36" data-version="4.16" data-released="2018-04-01" data-ends="2018-06" data-months="2"><line x1="182.0" x2="182.0" y1="406" y2="397.0"/><circle cx="182.0" cy="397.0" r="2.4"/></g>
+<g class="kernel" style="--order:37" data-version="4.17" data-released="2018-06-03" data-ends="2018-08" data-months="2"><line x1="185.2" x2="185.2" y1="406" y2="397.0"/><circle cx="185.2" cy="397.0" r="2.4"/></g>
+<g class="kernel" style="--order:38" data-version="4.18" data-released="2018-08-12" data-ends="2018-11" data-months="3"><line x1="188.8" x2="188.8" y1="406" y2="392.6"/><circle cx="188.8" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:39" data-version="4.19" data-released="2018-10-22" data-ends="2024-12" data-months="74"><line x1="192.4" x2="192.4" y1="406" y2="74.8"/><circle cx="192.4" cy="74.8" r="4"/></g>
+<g class="kernel" style="--order:40" data-version="4.20" data-released="2018-12-23" data-ends="2019-03" data-months="3"><line x1="195.6" x2="195.6" y1="406" y2="392.6"/><circle cx="195.6" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:41" data-version="5.0" data-released="2019-03-03" data-ends="2019-06" data-months="3"><line x1="199.3" x2="199.3" y1="406" y2="392.6"/><circle cx="199.3" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:42" data-version="5.1" data-released="2019-05-05" data-ends="2019-07" data-months="2"><line x1="202.5" x2="202.5" y1="406" y2="397.0"/><circle cx="202.5" cy="397.0" r="2.4"/></g>
+<g class="kernel" style="--order:43" data-version="5.2" data-released="2019-07-07" data-ends="2019-10" data-months="3"><line x1="205.7" x2="205.7" y1="406" y2="392.6"/><circle cx="205.7" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:44" data-version="5.3" data-released="2019-09-15" data-ends="2019-12" data-months="3"><line x1="209.3" x2="209.3" y1="406" y2="392.6"/><circle cx="209.3" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:45" data-version="5.4" data-released="2019-11-24" data-ends="2025-12" data-months="73"><line x1="212.8" x2="212.8" y1="406" y2="79.2"/><circle cx="212.8" cy="79.2" r="4"/></g>
+<g class="kernel" style="--order:46" data-version="5.5" data-released="2020-01-26" data-ends="2020-04" data-months="3"><line x1="216.1" x2="216.1" y1="406" y2="392.6"/><circle cx="216.1" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:47" data-version="5.6" data-released="2020-03-29" data-ends="2020-06" data-months="3"><line x1="219.3" x2="219.3" y1="406" y2="392.6"/><circle cx="219.3" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:48" data-version="5.7" data-released="2020-05-31" data-ends="2020-08" data-months="3"><line x1="222.6" x2="222.6" y1="406" y2="392.6"/><circle cx="222.6" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:49" data-version="5.8" data-released="2020-08-02" data-ends="2020-11" data-months="3"><line x1="225.8" x2="225.8" y1="406" y2="392.6"/><circle cx="225.8" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:50" data-version="5.9" data-released="2020-10-11" data-ends="2020-12" data-months="2"><line x1="229.4" x2="229.4" y1="406" y2="397.0"/><circle cx="229.4" cy="397.0" r="2.4"/></g>
+<g class="kernel long-term" style="--order:51" data-version="5.10" data-released="2020-12-13" data-ends="2026-12-01" data-months="72"><line x1="232.6" x2="232.6" y1="406" y2="83.7"/><circle cx="232.6" cy="83.7" r="4"/></g>
+<g class="kernel" style="--order:52" data-version="5.11" data-released="2021-02-14" data-ends="2021-05" data-months="3"><line x1="235.8" x2="235.8" y1="406" y2="392.6"/><circle cx="235.8" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:53" data-version="5.12" data-released="2021-04-25" data-ends="2021-07" data-months="3"><line x1="239.4" x2="239.4" y1="406" y2="392.6"/><circle cx="239.4" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:54" data-version="5.13" data-released="2021-06-27" data-ends="2021-09" data-months="3"><line x1="242.7" x2="242.7" y1="406" y2="392.6"/><circle cx="242.7" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:55" data-version="5.14" data-released="2021-08-29" data-ends="2021-11" data-months="3"><line x1="245.9" x2="245.9" y1="406" y2="392.6"/><circle cx="245.9" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term" style="--order:56" data-version="5.15" data-released="2021-10-31" data-ends="2026-12-01" data-months="62"><line x1="249.1" x2="249.1" y1="406" y2="128.5"/><circle cx="249.1" cy="128.5" r="4"/></g>
+<g class="kernel" style="--order:57" data-version="5.16" data-released="2022-01-09" data-ends="2022-04" data-months="3"><line x1="252.7" x2="252.7" y1="406" y2="392.6"/><circle cx="252.7" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:58" data-version="5.17" data-released="2022-03-20" data-ends="2022-06" data-months="3"><line x1="256.4" x2="256.4" y1="406" y2="392.6"/><circle cx="256.4" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:59" data-version="5.18" data-released="2022-05-22" data-ends="2022-08" data-months="3"><line x1="259.6" x2="259.6" y1="406" y2="392.6"/><circle cx="259.6" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:60" data-version="5.19" data-released="2022-07-31" data-ends="2022-10" data-months="3"><line x1="263.2" x2="263.2" y1="406" y2="392.6"/><circle cx="263.2" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:61" data-version="6.0" data-released="2022-10-02" data-ends="2023-01" data-months="3"><line x1="266.4" x2="266.4" y1="406" y2="392.6"/><circle cx="266.4" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term planned" style="--order:62" data-version="6.1" data-released="2022-12-11" data-ends="2027-12" data-months="60"><line x1="270.0" x2="270.0" y1="406" y2="137.4"/><circle cx="270.0" cy="137.4" r="4"/></g>
+<g class="kernel" style="--order:63" data-version="6.2" data-released="2023-02-19" data-ends="2023-05-17" data-months="3"><line x1="273.5" x2="273.5" y1="406" y2="392.6"/><circle cx="273.5" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:64" data-version="6.3" data-released="2023-04-23" data-ends="2023-07-11" data-months="3"><line x1="276.8" x2="276.8" y1="406" y2="392.6"/><circle cx="276.8" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:65" data-version="6.4" data-released="2023-06-25" data-ends="2023-09-13" data-months="3"><line x1="280.1" x2="280.1" y1="406" y2="392.6"/><circle cx="280.1" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:66" data-version="6.5" data-released="2023-08-27" data-ends="2023-11-28" data-months="3"><line x1="283.3" x2="283.3" y1="406" y2="392.6"/><circle cx="283.3" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term planned" style="--order:67" data-version="6.6" data-released="2023-10-29" data-ends="2027-12" data-months="50"><line x1="286.5" x2="286.5" y1="406" y2="182.2"/><circle cx="286.5" cy="182.2" r="4"/></g>
+<g class="kernel" style="--order:68" data-version="6.7" data-released="2024-01-07" data-ends="2024-04-03" data-months="3"><line x1="290.1" x2="290.1" y1="406" y2="392.6"/><circle cx="290.1" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:69" data-version="6.8" data-released="2024-03-10" data-ends="2024-05-30" data-months="2"><line x1="293.4" x2="293.4" y1="406" y2="397.0"/><circle cx="293.4" cy="397.0" r="2.4"/></g>
+<g class="kernel" style="--order:70" data-version="6.9" data-released="2024-05-12" data-ends="2024-07-27" data-months="2"><line x1="296.6" x2="296.6" y1="406" y2="397.0"/><circle cx="296.6" cy="397.0" r="2.4"/></g>
+<g class="kernel" style="--order:71" data-version="6.10" data-released="2024-07-14" data-ends="2024-10-10" data-months="3"><line x1="299.8" x2="299.8" y1="406" y2="392.6"/><circle cx="299.8" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:72" data-version="6.11" data-released="2024-09-15" data-ends="2024-12-05" data-months="3"><line x1="303.0" x2="303.0" y1="406" y2="392.6"/><circle cx="303.0" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term planned" style="--order:73" data-version="6.12" data-released="2024-11-17" data-ends="2028-12" data-months="49"><line x1="306.2" x2="306.2" y1="406" y2="186.7"/><circle cx="306.2" cy="186.7" r="4"/></g>
+<g class="kernel" style="--order:74" data-version="6.13" data-released="2025-01-20" data-ends="2025-04-20" data-months="3"><line x1="309.5" x2="309.5" y1="406" y2="392.6"/><circle cx="309.5" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:75" data-version="6.14" data-released="2025-03-24" data-ends="2025-06-10" data-months="3"><line x1="312.8" x2="312.8" y1="406" y2="392.6"/><circle cx="312.8" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:76" data-version="6.15" data-released="2025-05-25" data-ends="2025-08-20" data-months="3"><line x1="316.0" x2="316.0" y1="406" y2="392.6"/><circle cx="316.0" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:77" data-version="6.16" data-released="2025-07-27" data-ends="2025-10-12" data-months="3"><line x1="319.2" x2="319.2" y1="406" y2="392.6"/><circle cx="319.2" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:78" data-version="6.17" data-released="2025-09-28" data-ends="2025-12-18" data-months="3"><line x1="322.4" x2="322.4" y1="406" y2="392.6"/><circle cx="322.4" cy="392.6" r="2.4"/></g>
+<g class="kernel long-term planned" style="--order:79" data-version="6.18" data-released="2025-11-30" data-ends="2028-12" data-months="37"><line x1="325.6" x2="325.6" y1="406" y2="240.4"/><circle cx="325.6" cy="240.4" r="4"/></g>
+<g class="kernel" style="--order:80" data-version="6.19" data-released="2026-02-08" data-ends="2026-04-22" data-months="2"><line x1="329.2" x2="329.2" y1="406" y2="397.0"/><circle cx="329.2" cy="397.0" r="2.4"/></g>
+<g class="kernel" style="--order:81" data-version="7.0" data-released="2026-04-12" data-ends="2026-06-27" data-months="2"><line x1="332.5" x2="332.5" y1="406" y2="397.0"/><circle cx="332.5" cy="397.0" r="2.4"/></g>
+<g class="kernel" style="--order:82" data-version="7.1" data-released="2026-06-14" data-ends="2026-09-02" data-months="3"><line x1="335.8" x2="335.8" y1="406" y2="392.6"/><circle cx="335.8" cy="392.6" r="2.4"/></g>
+<g class="kernel" style="--order:83" data-version="7.2" data-released="2026-08-16" data-ends="2026-11-01" data-months="3"><line x1="339.0" x2="339.0" y1="406" y2="392.6"/><circle cx="339.0" cy="392.6" r="2.4"/></g>
+<g class="names">
+<text x="65.0" y="53.8">3.2</text>
+<text x="174.7" y="62.8">4.14</text>
+<text x="140.3" y="67.2">4.4</text>
+<text x="212.8" y="67.2">5.4</text>
+<text x="249.1" y="116.5">5.15</text>
+<text x="72.0" y="156.8">3.4</text>
+<text x="119.8" y="156.8">3.18</text>
+<text x="286.5" y="170.2">6.6</text>
+<text x="99.3" y="206.0">3.12</text>
+<text x="325.6" y="228.4">6.18</text>
+<text x="129.9" y="237.3">4.1</text>
+<text x="56.4" y="273.1">3.0</text>
+</g>
+</svg>
+<div class="tip" id="tip" role="status" hidden></div>
+</figure>
+<details>
+<summary><span class="t" lang="zh-Hant">看全部版本的數字</span><span class="t" lang="en">See the numbers for every version</span></summary>
+<div class="table" tabindex="0">
+<table>
+<thead><tr><th scope="col"><span class="t" lang="zh-Hant">版本</span><span class="t" lang="en">Version</span></th><th scope="col"><span class="t" lang="zh-Hant">種類</span><span class="t" lang="en">Kind</span></th><th scope="col"><span class="t" lang="zh-Hant">發布</span><span class="t" lang="en">Released</span></th><th scope="col"><span class="t" lang="zh-Hant">停止支援</span><span class="t" lang="en">Support ends</span></th><th scope="col"><span class="t" lang="zh-Hant">月數</span><span class="t" lang="en">Months</span></th></tr></thead>
+<tbody>
+<tr><th scope="row">7.4</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2026-12-20</td><td></td><td></td></tr>
+<tr><th scope="row">7.3</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2026-10-18</td><td></td><td></td></tr>
+<tr><th scope="row">7.2</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2026-08-16</td><td>2026-11-01</td><td>3</td></tr>
+<tr><th scope="row">7.1</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2026-06-14</td><td>2026-09-02</td><td>3</td></tr>
+<tr><th scope="row">7.0</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2026-04-12</td><td>2026-06-27</td><td>2</td></tr>
+<tr><th scope="row">6.19</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2026-02-08</td><td>2026-04-22</td><td>2</td></tr>
+<tr><th scope="row">6.18</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2025-11-30</td><td>2028-12</td><td>37</td></tr>
+<tr><th scope="row">6.17</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2025-09-28</td><td>2025-12-18</td><td>3</td></tr>
+<tr><th scope="row">6.16</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2025-07-27</td><td>2025-10-12</td><td>3</td></tr>
+<tr><th scope="row">6.15</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2025-05-25</td><td>2025-08-20</td><td>3</td></tr>
+<tr><th scope="row">6.14</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2025-03-24</td><td>2025-06-10</td><td>3</td></tr>
+<tr><th scope="row">6.13</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2025-01-20</td><td>2025-04-20</td><td>3</td></tr>
+<tr><th scope="row">6.12</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2024-11-17</td><td>2028-12</td><td>49</td></tr>
+<tr><th scope="row">6.11</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2024-09-15</td><td>2024-12-05</td><td>3</td></tr>
+<tr><th scope="row">6.10</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2024-07-14</td><td>2024-10-10</td><td>3</td></tr>
+<tr><th scope="row">6.9</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2024-05-12</td><td>2024-07-27</td><td>2</td></tr>
+<tr><th scope="row">6.8</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2024-03-10</td><td>2024-05-30</td><td>2</td></tr>
+<tr><th scope="row">6.7</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2024-01-07</td><td>2024-04-03</td><td>3</td></tr>
+<tr><th scope="row">6.6</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2023-10-29</td><td>2027-12</td><td>50</td></tr>
+<tr><th scope="row">6.5</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2023-08-27</td><td>2023-11-28</td><td>3</td></tr>
+<tr><th scope="row">6.4</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2023-06-25</td><td>2023-09-13</td><td>3</td></tr>
+<tr><th scope="row">6.3</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2023-04-23</td><td>2023-07-11</td><td>3</td></tr>
+<tr><th scope="row">6.2</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2023-02-19</td><td>2023-05-17</td><td>3</td></tr>
+<tr><th scope="row">6.1</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2022-12-11</td><td>2027-12</td><td>60</td></tr>
+<tr><th scope="row">6.0</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2022-10-02</td><td>2023-01</td><td>3</td></tr>
+<tr><th scope="row">5.19</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2022-07-31</td><td>2022-10</td><td>3</td></tr>
+<tr><th scope="row">5.18</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2022-05-22</td><td>2022-08</td><td>3</td></tr>
+<tr><th scope="row">5.17</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2022-03-20</td><td>2022-06</td><td>3</td></tr>
+<tr><th scope="row">5.16</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2022-01-09</td><td>2022-04</td><td>3</td></tr>
+<tr><th scope="row">5.15</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2021-10-31</td><td>2026-12-01</td><td>62</td></tr>
+<tr><th scope="row">5.14</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2021-08-29</td><td>2021-11</td><td>3</td></tr>
+<tr><th scope="row">5.13</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2021-06-27</td><td>2021-09</td><td>3</td></tr>
+<tr><th scope="row">5.12</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2021-04-25</td><td>2021-07</td><td>3</td></tr>
+<tr><th scope="row">5.11</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2021-02-14</td><td>2021-05</td><td>3</td></tr>
+<tr><th scope="row">5.10</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2020-12-13</td><td>2026-12-01</td><td>72</td></tr>
+<tr><th scope="row">5.9</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2020-10-11</td><td>2020-12</td><td>2</td></tr>
+<tr><th scope="row">5.8</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2020-08-02</td><td>2020-11</td><td>3</td></tr>
+<tr><th scope="row">5.7</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2020-05-31</td><td>2020-08</td><td>3</td></tr>
+<tr><th scope="row">5.6</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2020-03-29</td><td>2020-06</td><td>3</td></tr>
+<tr><th scope="row">5.5</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2020-01-26</td><td>2020-04</td><td>3</td></tr>
+<tr><th scope="row">5.4</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2019-11-24</td><td>2025-12</td><td>73</td></tr>
+<tr><th scope="row">5.3</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2019-09-15</td><td>2019-12</td><td>3</td></tr>
+<tr><th scope="row">5.2</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2019-07-07</td><td>2019-10</td><td>3</td></tr>
+<tr><th scope="row">5.1</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2019-05-05</td><td>2019-07</td><td>2</td></tr>
+<tr><th scope="row">5.0</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2019-03-03</td><td>2019-06</td><td>3</td></tr>
+<tr><th scope="row">4.20</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2018-12-23</td><td>2019-03</td><td>3</td></tr>
+<tr><th scope="row">4.19</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2018-10-22</td><td>2024-12</td><td>74</td></tr>
+<tr><th scope="row">4.18</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2018-08-12</td><td>2018-11</td><td>3</td></tr>
+<tr><th scope="row">4.17</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2018-06-03</td><td>2018-08</td><td>2</td></tr>
+<tr><th scope="row">4.16</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2018-04-01</td><td>2018-06</td><td>2</td></tr>
+<tr><th scope="row">4.15</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2018-01-28</td><td>2018-04</td><td>3</td></tr>
+<tr><th scope="row">4.14</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2017-11-12</td><td>2024-01</td><td>74</td></tr>
+<tr><th scope="row">4.13</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2017-09-03</td><td>2017-11</td><td>2</td></tr>
+<tr><th scope="row">4.12</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2017-07-02</td><td>2017-09</td><td>2</td></tr>
+<tr><th scope="row">4.11</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2017-04-30</td><td>2017-07</td><td>3</td></tr>
+<tr><th scope="row">4.10</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2017-02-19</td><td>2017-05</td><td>3</td></tr>
+<tr><th scope="row">4.9</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2016-12-11</td><td>2023-01</td><td>73</td></tr>
+<tr><th scope="row">4.8</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2016-10-02</td><td>2017-01</td><td>3</td></tr>
+<tr><th scope="row">4.7</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2016-07-24</td><td>2016-10</td><td>3</td></tr>
+<tr><th scope="row">4.6</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2016-05-15</td><td>2016-08</td><td>3</td></tr>
+<tr><th scope="row">4.5</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2016-03-13</td><td>2016-06</td><td>3</td></tr>
+<tr><th scope="row">4.4</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2016-01-10</td><td>2022-02</td><td>73</td></tr>
+<tr><th scope="row">4.3</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2015-11-01</td><td>2016-02</td><td>3</td></tr>
+<tr><th scope="row">4.2</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2015-08-30</td><td>2015-12</td><td>4</td></tr>
+<tr><th scope="row">4.1</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2015-06-22</td><td>2018-05</td><td>35</td></tr>
+<tr><th scope="row">4.0</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2015-04-12</td><td>2015-07</td><td>3</td></tr>
+<tr><th scope="row">3.19</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2015-02-08</td><td>2015-05</td><td>3</td></tr>
+<tr><th scope="row">3.18</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2014-12-07</td><td>2019-05</td><td>53</td></tr>
+<tr><th scope="row">3.17</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2014-10-05</td><td>2015-01</td><td>3</td></tr>
+<tr><th scope="row">3.16</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2014-08-03</td><td>2020-06</td><td>70</td></tr>
+<tr><th scope="row">3.15</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2014-06-08</td><td>2014-08</td><td>2</td></tr>
+<tr><th scope="row">3.14</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2014-03-30</td><td>2016-09</td><td>30</td></tr>
+<tr><th scope="row">3.13</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2014-01-19</td><td>2014-04</td><td>3</td></tr>
+<tr><th scope="row">3.12</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2013-11-03</td><td>2017-05</td><td>42</td></tr>
+<tr><th scope="row">3.11</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2013-09-02</td><td>2013-11</td><td>2</td></tr>
+<tr><th scope="row">3.10</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2013-06-30</td><td>2017-11</td><td>53</td></tr>
+<tr><th scope="row">3.9</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2013-04-28</td><td>2013-07</td><td>3</td></tr>
+<tr><th scope="row">3.8</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2013-02-18</td><td>2013-05</td><td>3</td></tr>
+<tr><th scope="row">3.7</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2012-12-10</td><td>2013-03</td><td>3</td></tr>
+<tr><th scope="row">3.6</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2012-09-30</td><td>2012-12</td><td>3</td></tr>
+<tr><th scope="row">3.5</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2012-07-21</td><td>2012-10</td><td>3</td></tr>
+<tr><th scope="row">3.4</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2012-05-20</td><td>2016-10</td><td>53</td></tr>
+<tr><th scope="row">3.3</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2012-03-18</td><td>2012-06</td><td>3</td></tr>
+<tr><th scope="row">3.2</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2012-01-04</td><td>2018-05</td><td>76</td></tr>
+<tr><th scope="row">3.1</th><td><span class="t" lang="zh-Hant">一般</span><span class="t" lang="en">Ordinary</span></td><td>2011-10-24</td><td>2012-01</td><td>3</td></tr>
+<tr><th scope="row">3.0</th><td><span class="t" lang="zh-Hant">長期支援</span><span class="t" lang="en">Long-term</span></td><td>2011-07-21</td><td>2013-10</td><td>27</td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</main>
+<footer>
+<section>
+<h2><span class="t" lang="zh-Hant">怎麼算</span><span class="t" lang="en">How it is counted</span></h2>
+<p><span class="t" lang="zh-Hant">從發布的月份數到停止支援的月份，因為很多版本的終點只寫到月。有些版本由另一個計畫延長維護，那段時間不算在內。</span><span class="t" lang="en">From the month of release to the month support ends, because many versions give no day for the end. A separate project keeps a few versions alive for longer. That time is not counted.</span></p>
+<p><span class="t" lang="zh-Hant">還沒有終點的版本不在圖上：</span><span class="t" lang="en">Versions with no end date yet are not in the chart: </span><span class="t" lang="zh-Hant">7.3、7.4</span><span class="t" lang="en">7.3 and 7.4</span><span class="t" lang="zh-Hant">。</span><span class="t" lang="en">.</span></p>
+</section>
+<section>
+<h2><span class="t" lang="zh-Hant">資料從哪來</span><span class="t" lang="en">Where the data comes from</span></h2>
+<p><span class="t" lang="zh-Hant">2026-12-23 用自己寫的爬蟲讀維基百科的</span><span class="t" lang="en">My own scraper read Wikipedia's page on 2026-12-23: </span><a href="https://en.wikipedia.org/w/index.php?title=Linux_kernel_version_history&oldid=1392953568">Linux kernel version history</a><span class="t" lang="zh-Hant">，採用</span><span class="t" lang="en">, used under </span><a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><span class="t" lang="zh-Hant"> 授權。日期整理成表格並算出月數，這份資料同樣以 CC BY-SA 4.0 釋出。</span><span class="t" lang="en">. I put the dates in a table and counted the months. The data here has the same licence.</span></p>
+<p><a href="https://github.com/evilryo0309/Web_Scraping_in_Python_Selenium_Scrapy_ChatGPT_Prize_2024/tree/main/linux_kernel_support"><span class="t" lang="zh-Hant">看爬蟲的程式碼</span><span class="t" lang="en">Read the scraper's code</span></a></p>
+</section>
+</footer>
+<script>
+const page = document.documentElement
+const tip = document.getElementById('tip')
+document.getElementById('language').addEventListener('click', () => {
+  const english = page.dataset.lang === 'zh'
+  page.dataset.lang = english ? 'en' : 'zh'
+  page.lang = english ? 'en' : 'zh-Hant'
+})
+
+for (const chart of document.querySelectorAll('.chart')) {
+  const kernels = [...chart.querySelectorAll('.kernel')]
+  const place = (kernel) => kernel.querySelector('circle').getBoundingClientRect()
+  let shown = -1
+
+  const line = (text, tag = 'span') => {
+    const part = document.createElement(tag)
+    part.textContent = text
+    if (tag === 'span') part.style.display = 'block'
+    return part
+  }
+  const show = (index) => {
+    shown = index
+    chart.classList.toggle('is-reading', index >= 0)
+    kernels.forEach((kernel, i) => kernel.classList.toggle('is-on', i === index))
+    tip.hidden = index < 0
+    if (index < 0) return
+    const { version, months, released, ends } = kernels[index].dataset
+    const english = page.dataset.lang === 'en'
+    tip.replaceChildren(line(version, 'b'), line(months + (english ? ' months' : ' 個月')), line(released + (english ? ' to ' : ' 到 ') + ends))
+    const dot = place(kernels[index])
+    const box = tip.parentElement.getBoundingClientRect()
+    const left = dot.x + dot.width / 2 - box.x - tip.offsetWidth / 2
+    tip.style.left = Math.max(0, Math.min(left, box.width - tip.offsetWidth)) + 'px'
+    tip.style.top = dot.y - box.y - tip.offsetHeight - 14 + 'px'
+  }
+  const nearest = (x) => {
+    const gaps = kernels.map((kernel) => Math.abs(place(kernel).x + place(kernel).width / 2 - x))
+    return gaps.indexOf(Math.min(...gaps))
+  }
+
+  chart.addEventListener('pointermove', (event) => show(nearest(event.clientX)))
+  chart.addEventListener('pointerdown', (event) => show(nearest(event.clientX)))
+  chart.addEventListener('pointerleave', () => show(-1))
+  chart.addEventListener('blur', () => show(-1))
+  chart.addEventListener('keydown', (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+    if (!step) return
+    event.preventDefault()
+    show(Math.max(0, Math.min(shown + step, kernels.length - 1)))
+  })
+}
+</script>
+</body>
+</html>

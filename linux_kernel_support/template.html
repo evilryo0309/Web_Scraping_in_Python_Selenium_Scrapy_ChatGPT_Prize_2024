@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一個 Linux 核心能活多久？ | Ian Ho</title>
+<meta name="description" content="從維基百科的一頁抓下 Linux 3.0 以來每個版本的發布與停止支援日期，畫成一張圖。">
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: Anybody; src: url(fonts/anybody.woff2) format('woff2'); font-weight: 100 900; font-stretch: 50% 150%; font-display: swap; }
+@font-face { font-family: 'Ming TC'; src: url(fonts/serif-tc.woff2) format('woff2'); font-weight: 900; font-display: swap; }
+@font-face { font-family: 'Sans TC'; src: url(fonts/sans-tc.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+:root {
+  --h: 72;
+  --night: oklch(0.155 0.026 var(--h));
+  --tint: oklch(0.8 0.125 var(--h));
+  --soft: oklch(0.76 0.03 var(--h));
+  --line: oklch(0.36 0.05 var(--h));
+  --quiet: oklch(0.6 0.05 var(--h));
+  --on-tint: oklch(0.18 0.04 var(--h));
+  --ink: oklch(0.965 0.012 85);
+  --gutter: clamp(20px, 4.4vw, 84px);
+  --latin: Anybody, 'Arial Narrow', sans-serif;
+  --display: 'Ming TC', 'Songti TC', PMingLiU, serif;
+  color-scheme: dark;
+  background: var(--night);
+  color: var(--ink);
+  font: 400 16px/1.75 'Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, p, ul, figure { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; text-decoration-color: var(--tint); text-decoration-thickness: 1.5px; text-underline-offset: 0.28em; }
+a:hover { color: var(--tint); }
+button { font: inherit; color: var(--soft); background: none; border: 0; padding: 8px; cursor: pointer; }
+button:hover { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+[lang='en'] { line-height: 1.55; }
+html[data-lang='zh'] .t[lang='en'], html[data-lang='en'] .t[lang='zh-Hant'] { display: none; }
+html[data-lang='en'] { --display: Anybody, 'Ming TC', serif; }
+
+header { display: flex; align-items: center; justify-content: space-between; height: 68px; padding: 0 var(--gutter); font-size: 15px; }
+header a { font: 700 21px/1 var(--latin); font-stretch: 118%; text-decoration: none; }
+main { padding: 26px var(--gutter) 0; }
+h1 { font: 900 clamp(34px, 5.4vw, 84px)/1.15 var(--display); letter-spacing: -0.015em; text-wrap: balance; word-break: keep-all; }
+html[data-lang='en'] h1 { font-weight: 700; font-stretch: 84%; line-height: 1; }
+h1 .t { line-height: inherit; }
+.lead { margin-top: 20px; max-width: 42em; font-size: 19px; text-wrap: pretty; }
+.lead b { font: 700 1.1em/1 var(--latin); color: var(--tint); }
+
+figure { position: relative; margin-top: 40px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 15px; color: var(--soft); }
+.legend li { display: flex; align-items: center; gap: 9px; }
+.legend i { width: 12px; height: 12px; border-radius: 50%; background: var(--tint); }
+.legend .hollow { background: none; border: 2.5px solid var(--tint); }
+.legend .small { width: 8px; height: 8px; background: var(--quiet); }
+.unit { margin-top: 20px; font-size: 14px; color: var(--soft); }
+.chart { display: block; width: 100%; height: auto; margin-top: 4px; touch-action: pan-y; }
+.narrow { display: none; }
+.grid line { stroke: var(--line); stroke-width: 1; opacity: 0.6; }
+.axis text, .names text { font: 500 14px/1 var(--latin); fill: var(--soft); }
+.names text { font-weight: 650; fill: var(--ink); text-anchor: middle; }
+.kernel line { stroke: var(--quiet); stroke-width: 2; }
+.kernel circle { fill: var(--quiet); }
+.long-term line { stroke: var(--tint); stroke-width: 3; }
+.long-term circle { fill: var(--tint); }
+.planned line { opacity: 0.5; }
+.planned circle { fill: var(--night); stroke: var(--tint); stroke-width: 2.5; }
+.chart.is-reading .kernel:not(.is-on) { opacity: 0.35; }
+.kernel.is-on line { stroke: var(--ink); opacity: 1; }
+.kernel.is-on circle { fill: var(--ink); stroke: var(--ink); }
+.tip { position: absolute; z-index: 1; padding: 10px 14px; border-radius: 5px; background: var(--tint); color: var(--on-tint); font-size: 14px; line-height: 1.5; white-space: nowrap; pointer-events: none; }
+.tip[hidden] { display: none; }
+.tip b { display: block; font: 700 21px/1.3 var(--latin); }
+
+details { margin-top: 36px; }
+summary { width: fit-content; cursor: pointer; }
+.table { overflow-x: auto; }
+table { margin-top: 16px; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 26px 7px 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; white-space: nowrap; }
+thead th { border: 0; color: var(--soft); }
+tbody th { font: 650 16px/1.5 var(--latin); }
+footer { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 72px; margin: 72px var(--gutter) 0; padding: 28px 0 72px; border-top: 1px solid var(--line); }
+h2 { margin-bottom: 12px; font: 900 26px/1.3 var(--display); }
+html[data-lang='en'] h2 { font-weight: 700; }
+footer p { max-width: 34em; text-wrap: pretty; }
+footer p + p { margin-top: 12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .kernel line { transform-box: fill-box; transform-origin: bottom; animation: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--order) * 14ms) both; }
+  .kernel circle { animation: appear 0.3s ease-out calc(var(--order) * 14ms + 0.3s) both; }
+  .names text { animation: appear 0.5s ease-out 1.6s both; }
+}
+@keyframes rise { from { transform: scaleY(0); } }
+@keyframes appear { from { opacity: 0; } }
+
+@media (max-width: 1000px) {
+  .wide text { font-size: 20px; }
+}
+@media (max-width: 700px) {
+  header { height: 56px; }
+  .lead { font-size: 17px; }
+  .wide { display: none; }
+  .narrow { display: block; }
+  figure { margin-top: 28px; }
+  th, td { padding-right: 18px; }
+  footer { grid-template-columns: 1fr; margin-top: 56px; }
+}
+</style>
+</head>
+<body>
+<header>
+<a href="https://github.com/evilryo0309">Ian Ho</a>
+<button type="button" id="language"><span class="t" lang="zh-Hant">English</span><span class="t" lang="en">中文</span></button>
+</header>
+<main>
+<h1 id="question"><span class="t" lang="zh-Hant">一個 Linux 核心能活多久？</span><span class="t" lang="en">How long does a Linux kernel live?</span></h1>
+<p class="lead"><span class="t" lang="zh-Hant">一般版本的支援期，中位數只有 <b>$usual_months</b> 個月。長期支援版撐得久得多，最久的 <b>$longest</b> 撐了 <b>$longest_months</b> 個月，而最新一個排定終點的 <b>$newest</b> 目前只排了 <b>$newest_months</b> 個月。</span><span class="t" lang="en">The median ordinary version was supported for <b>$usual_months</b> months. Long-term versions last far longer. The longest, <b>$longest</b>, got <b>$longest_months</b> months. The newest one with an end date, <b>$newest</b>, is planned for <b>$newest_months</b>.</span></p>
+<figure>
+<ul class="legend">
+<li><i></i><span class="t" lang="zh-Hant">長期支援版，已停止支援</span><span class="t" lang="en">Long-term, support ended</span></li>
+<li><i class="hollow"></i><span class="t" lang="zh-Hant">終點還沒到，是預定日期</span><span class="t" lang="en">End still ahead, a planned date</span></li>
+<li><i class="small"></i><span class="t" lang="zh-Hant">一般版本</span><span class="t" lang="en">Ordinary version</span></li>
+</ul>
+<p class="unit"><span class="t" lang="zh-Hant">高度是支援了幾年，橫軸是發布日期</span><span class="t" lang="en">Height is years of support, placed at the release date</span></p>
+$wide
+$narrow
+<div class="tip" id="tip" role="status" hidden></div>
+</figure>
+<details>
+<summary><span class="t" lang="zh-Hant">看全部版本的數字</span><span class="t" lang="en">See the numbers for every version</span></summary>
+<div class="table" tabindex="0">
+<table>
+<thead><tr><th scope="col"><span class="t" lang="zh-Hant">版本</span><span class="t" lang="en">Version</span></th><th scope="col"><span class="t" lang="zh-Hant">種類</span><span class="t" lang="en">Kind</span></th><th scope="col"><span class="t" lang="zh-Hant">發布</span><span class="t" lang="en">Released</span></th><th scope="col"><span class="t" lang="zh-Hant">停止支援</span><span class="t" lang="en">Support ends</span></th><th scope="col"><span class="t" lang="zh-Hant">月數</span><span class="t" lang="en">Months</span></th></tr></thead>
+<tbody>
+$rows
+</tbody>
+</table>
+</div>
+</details>
+</main>
+<footer>
+<section>
+<h2><span class="t" lang="zh-Hant">怎麼算</span><span class="t" lang="en">How it is counted</span></h2>
+<p><span class="t" lang="zh-Hant">從發布的月份數到停止支援的月份，因為很多版本的終點只寫到月。有些版本由另一個計畫延長維護，那段時間不算在內。</span><span class="t" lang="en">From the month of release to the month support ends, because many versions give no day for the end. A separate project keeps a few versions alive for longer. That time is not counted.</span></p>
+<p><span class="t" lang="zh-Hant">還沒有終點的版本不在圖上：</span><span class="t" lang="en">Versions with no end date yet are not in the chart: </span>$open_versions<span class="t" lang="zh-Hant">。</span><span class="t" lang="en">.</span></p>
+</section>
+<section>
+<h2><span class="t" lang="zh-Hant">資料從哪來</span><span class="t" lang="en">Where the data comes from</span></h2>
+<p><span class="t" lang="zh-Hant">$read_on 用自己寫的爬蟲讀維基百科的</span><span class="t" lang="en">My own scraper read Wikipedia's page on $read_on: </span><a href="$revision">Linux kernel version history</a><span class="t" lang="zh-Hant">，採用</span><span class="t" lang="en">, used under </span><a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><span class="t" lang="zh-Hant"> 授權。日期整理成表格並算出月數，這份資料同樣以 CC BY-SA 4.0 釋出。</span><span class="t" lang="en">. I put the dates in a table and counted the months. The data here has the same licence.</span></p>
+<p><a href="https://github.com/evilryo0309/Web_Scraping_in_Python_Selenium_Scrapy_ChatGPT_Prize_2024/tree/main/linux_kernel_support"><span class="t" lang="zh-Hant">看爬蟲的程式碼</span><span class="t" lang="en">Read the scraper's code</span></a></p>
+</section>
+</footer>
+<script>
+const page = document.documentElement
+const tip = document.getElementById('tip')
+document.getElementById('language').addEventListener('click', () => {
+  const english = page.dataset.lang === 'zh'
+  page.dataset.lang = english ? 'en' : 'zh'
+  page.lang = english ? 'en' : 'zh-Hant'
+})
+
+for (const chart of document.querySelectorAll('.chart')) {
+  const kernels = [...chart.querySelectorAll('.kernel')]
+  const place = (kernel) => kernel.querySelector('circle').getBoundingClientRect()
+  let shown = -1
+
+  const line = (text, tag = 'span') => {
+    const part = document.createElement(tag)
+    part.textContent = text
+    if (tag === 'span') part.style.display = 'block'
+    return part
+  }
+  const show = (index) => {
+    shown = index
+    chart.classList.toggle('is-reading', index >= 0)
+    kernels.forEach((kernel, i) => kernel.classList.toggle('is-on', i === index))
+    tip.hidden = index < 0
+    if (index < 0) return
+    const { version, months, released, ends } = kernels[index].dataset
+    const english = page.dataset.lang === 'en'
+    tip.replaceChildren(line(version, 'b'), line(months + (english ? ' months' : ' 個月')), line(released + (english ? ' to ' : ' 到 ') + ends))
+    const dot = place(kernels[index])
+    const box = tip.parentElement.getBoundingClientRect()
+    const left = dot.x + dot.width / 2 - box.x - tip.offsetWidth / 2
+    tip.style.left = Math.max(0, Math.min(left, box.width - tip.offsetWidth)) + 'px'
+    tip.style.top = dot.y - box.y - tip.offsetHeight - 14 + 'px'
+  }
+  const nearest = (x) => {
+    const gaps = kernels.map((kernel) => Math.abs(place(kernel).x + place(kernel).width / 2 - x))
+    return gaps.indexOf(Math.min(...gaps))
+  }
+
+  chart.addEventListener('pointermove', (event) => show(nearest(event.clientX)))
+  chart.addEventListener('pointerdown', (event) => show(nearest(event.clientX)))
+  chart.addEventListener('pointerleave', () => show(-1))
+  chart.addEventListener('blur', () => show(-1))
+  chart.addEventListener('keydown', (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+    if (!step) return
+    event.preventDefault()
+    show(Math.max(0, Math.min(shown + step, kernels.length - 1)))
+  })
+}
+</script>
+</body>
+</html>
