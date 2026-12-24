@@ -40,6 +40,8 @@ python -m unittest discover -s linux_kernel_support -t .
 
 網頁的字型是 Anybody、Noto Serif TC 和 Noto Sans TC，只留下網頁用到的字，授權檔放在 [`fonts`](linux_kernel_support/fonts)。
 
+授權 Licence：只有 `linux_kernel_support/` 用 [MIT 授權](linux_kernel_support/LICENSE)，但不包含來自維基百科的 `data`、`tests/pages/version_history.html`，以及 `index.html` 和 `chart.png` 裡的資料（CC BY-SA 4.0），也不包含 `fonts` 的字型（OFL 1.1）。repo 的其他部分跟著課程做，沒有授權。*Only `linux_kernel_support/` is under the MIT licence. It leaves out what comes from Wikipedia (`data`, `tests/pages/version_history.html`, and the data shown in `index.html` and `chart.png`, all CC BY-SA 4.0) and the fonts in `fonts` (OFL 1.1). The rest of the repo follows a course and has no licence.*
+
 ## 2024 年的課程練習
 
 `section_02` 到 `section_07` 是 2024 年 5 月到 6 月跟著線上課程「Web Scraping in Python Selenium Scrapy ChatGPT Prize 2024」做的，講師是 Frank Andrade。題目、網站和大部分程式碼都來自課程，不是我的設計。
